@@ -5,16 +5,70 @@ const mongoose = require('mongoose');
 const userSchema = new mongoose.Schema({
     name: {
         type: String,
-        required: true // Name is compulsory
+        required: true,
+        trim: true,
+        maxlength: 80
     },
     email: {
         type: String,
         required: true,
-        unique: true // Email should not be duplicated
+        unique: true,
+        lowercase: true,
+        trim: true,
+        maxlength: 254
     },
     password: {
         type: String,
-        required: true
+        required: true,
+        select: false
+    },
+    emailVerified: {
+        type: Boolean,
+        default: false
+    },
+    emailVerificationTokenHash: {
+        type: String,
+        select: false
+    },
+    emailVerificationExpires: {
+        type: Date,
+        select: false
+    },
+    passwordResetTokenHash: {
+        type: String,
+        select: false
+    },
+    passwordResetExpires: {
+        type: Date,
+        select: false
+    },
+    razorpayLinkedAccountId: {
+        type: String,
+        trim: true,
+        maxlength: 255,
+        select: false
+    },
+    mfaEnabled: {
+        type: Boolean,
+        default: false,
+        select: false
+    },
+    mfaSecretEncrypted: {
+        type: String,
+        maxlength: 128,
+        select: false
+    },
+    payoutStatus: {
+        type: String,
+        enum: ['not_configured', 'pending', 'verified', 'rejected'],
+        default: 'not_configured',
+        select: false
+    },
+    status: {
+        type: String,
+        enum: ['active', 'suspended', 'deactivated'],
+        default: 'active',
+        select: false
     },
     role: {
         type: String,
@@ -27,20 +81,26 @@ const userSchema = new mongoose.Schema({
     },
     bio: {
         type: String,
-        default: '' // Short description about the user
+        default: '',
+        maxlength: 2000
     },
     skills: {
-        type: [String] // Array of skills for freelancers
+        type: [{ type: String, trim: true, maxlength: 40 }],
+        validate: [(skills) => skills.length <= 30, 'A maximum of 30 skills is allowed']
     },
     hourlyRate: {
         type: Number,
-        default: 0
+        default: 0,
+        min: 0,
+        max: 1000000
     },
     company: {
-        type: String // For clients
+        type: String,
+        maxlength: 120
     },
     location: {
-        type: String
+        type: String,
+        maxlength: 100
     },
     rating: {
         type: Number,
@@ -50,11 +110,22 @@ const userSchema = new mongoose.Schema({
         type: Number,
         default: 0 // Number of reviews received
     },
+    failedLoginAttempts: {
+        type: Number,
+        default: 0,
+        select: false
+    },
+    lockUntil: {
+        type: Date,
+        select: false
+    },
     createdAt: {
         type: Date,
         default: Date.now // Registration date
     }
 });
+
+userSchema.index({ role: 1, rating: -1, totalReviews: -1 });
 
 // Create and export the model
 module.exports = mongoose.model('User', userSchema);

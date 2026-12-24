@@ -7,6 +7,11 @@
     "start": "node server/server.js",
     "server": "cd server && npm start",
     "client": "cd client && npm run dev",
-    "seed": "cd server && node seed.js"
+    "seed": "cd server && node seed.js",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix client run build",
+    "lint": "npm --prefix client run lint",
+    "validate": "npm run lint && npm run build && npm run test",
+    "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup-mongodb.ps1"
   }
 }

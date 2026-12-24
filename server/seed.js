@@ -15,15 +15,23 @@ const User = require('./models/User');
 const Job = require('./models/Job');
 const Proposal = require('./models/Proposal');
 const Review = require('./models/Review');
+const AuditLog = require('./models/AuditLog');
 
 const seedData = async () => {
     try {
+        if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
+            throw new Error('Seeding deletes existing data; set ALLOW_DESTRUCTIVE_SEED=true in a development environment to continue.');
+        }
+        const adminSeedPassword = process.env.SEED_ADMIN_PASSWORD;
+        const demoSeedPassword = process.env.SEED_DEMO_PASSWORD;
+        if (!adminSeedPassword || adminSeedPassword.length < 12 ||
+            !demoSeedPassword || demoSeedPassword.length < 12) {
+            throw new Error('Set unique SEED_ADMIN_PASSWORD and SEED_DEMO_PASSWORD values (12+ characters) before seeding.');
+        }
+
         const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/freelance-app';
-        console.log(`Connecting to database at ${uri}...`);
-        await mongoose.connect(uri, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true
-        });
+        console.log('Connecting to configured database...');
+        await mongoose.connect(uri);
         console.log('MongoDB connected for seeding.');
 
         // Clear existing data
@@ -32,15 +40,15 @@ const seedData = async () => {
         await Job.deleteMany({});
         await Proposal.deleteMany({});
         await Review.deleteMany({});
+        await AuditLog.deleteMany({});
 
         console.log('Hashing passwords...');
-        const salt = await bcrypt.genSalt(10);
-        const adminPass = await bcrypt.hash('admin123', salt);
-        const clientPass = await bcrypt.hash('client123', salt);
-        const sarahPass = await bcrypt.hash('sarah123', salt);
-        const freelancerPass = await bcrypt.hash('freelancer123', salt);
-        const priyaPass = await bcrypt.hash('priya123', salt);
-        const alexPass = await bcrypt.hash('alex123', salt);
+        const adminPass = await bcrypt.hash(adminSeedPassword, 12);
+        const clientPass = await bcrypt.hash(demoSeedPassword, 12);
+        const sarahPass = clientPass;
+        const freelancerPass = clientPass;
+        const priyaPass = clientPass;
+        const alexPass = clientPass;
 
         console.log('Creating demo users...');
         const adminUser = await User.create({
@@ -237,13 +245,7 @@ const seedData = async () => {
         console.log('\n======================================================');
         console.log('Demo Seed Data Successfully Populated!');
         console.log('======================================================');
-        console.log('Test Accounts Available for Evaluation:');
-        console.log('1. Admin:      nitinsinghc74@gmail.com  (Nitin Singh)');
-        console.log('2. Client:     client@techcorp.com      / client123');
-        console.log('3. Client:     sarah@designstudio.com   / sarah123');
-        console.log('4. Freelancer: rahul@dev.io             / freelancer123');
-        console.log('5. Freelancer: priya@uiux.design        / priya123');
-        console.log('6. Freelancer: alex@writer.com          / alex123');
+        console.log('Demo account passwords are not printed. Use the configured seed environment variables.');
         console.log('======================================================\n');
 
         process.exit(0);

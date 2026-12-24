@@ -26,12 +26,16 @@ const reviewSchema = new mongoose.Schema({
     },
     comment: {
         type: String,
-        required: true // Review ka message
+        required: true,
+        maxlength: 2000
     },
     createdAt: {
         type: Date,
         default: Date.now
     }
 });
+
+reviewSchema.index({ job: 1, reviewer: 1 }, { unique: true });
+reviewSchema.index({ reviewee: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Review', reviewSchema);

@@ -1,150 +1,203 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { 
-  FaSearch, 
-  FaCode, 
-  FaMobileAlt, 
-  FaPaintBrush, 
-  FaPenNib, 
-  FaCloud, 
-  FaRobot, 
-  FaCheckCircle, 
-  FaShieldAlt, 
-  FaStar, 
-  FaArrowRight 
+import {
+  FaArrowRight,
+  FaCheck,
+  FaCode,
+  FaPenNib,
+  FaPaintBrush,
+  FaMobileAlt,
+  FaSearch,
+  FaStar,
+  FaShieldAlt
 } from 'react-icons/fa';
+import api from '../utils/api';
+import FreelancerCard from '../components/FreelancerCard';
+import JobCard from '../components/JobCard';
+import Button from '../components/Button';
 
 const categories = [
-  { name: 'Web Development', icon: FaCode, count: '120+ Jobs', color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  { name: 'Mobile App', icon: FaMobileAlt, count: '85+ Jobs', color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-  { name: 'Design', icon: FaPaintBrush, count: '94+ Jobs', color: 'text-purple-600 bg-purple-50 border-purple-200' },
-  { name: 'Writing', icon: FaPenNib, count: '45+ Jobs', color: 'text-amber-600 bg-amber-50 border-amber-200' },
-  { name: 'DevOps & Cloud', icon: FaCloud, count: '38+ Jobs', color: 'text-cyan-600 bg-cyan-50 border-cyan-200' },
-  { name: 'AI & Data Science', icon: FaRobot, count: '62+ Jobs', color: 'text-rose-600 bg-rose-50 border-rose-200' }
+  {
+    name: 'Web Development',
+    description: 'Websites, applications and APIs',
+    icon: FaCode,
+    image: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=85'
+  },
+  {
+    name: 'Design',
+    description: 'Products, brands and digital experiences',
+    icon: FaPaintBrush,
+    image: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=900&q=85'
+  },
+  {
+    name: 'Mobile App',
+    description: 'Native and cross-platform products',
+    icon: FaMobileAlt,
+    image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=900&q=85'
+  },
+  {
+    name: 'Writing',
+    description: 'Content, documentation and strategy',
+    icon: FaPenNib,
+    image: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85'
+  }
 ];
 
 const Home = () => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [query, setQuery] = useState('');
+  const [freelancers, setFreelancers] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [status, setStatus] = useState('loading');
   const navigate = useNavigate();
 
-  const handleHeroSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/jobs?keyword=${encodeURIComponent(searchQuery.trim())}`);
-    } else {
-      navigate('/jobs');
-    }
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get('/users/freelancers?page=1'),
+      api.get('/jobs'),
+      api.get('/reviews/recent')
+    ])
+      .then(([freelancerResponse, jobResponse, reviewResponse]) => {
+        if (!active) return;
+        setFreelancers(
+          Array.isArray(freelancerResponse.data?.freelancers)
+            ? freelancerResponse.data.freelancers
+            : []
+        );
+        setProjects(Array.isArray(jobResponse.data) ? jobResponse.data.slice(0, 4) : []);
+        setReviews(Array.isArray(reviewResponse.data) ? reviewResponse.data.slice(0, 3) : []);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (active) setStatus('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const trimmed = query.trim();
+    navigate(trimmed ? `/jobs?keyword=${encodeURIComponent(trimmed)}` : '/jobs');
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-blue-50/70 via-white to-white py-16 md:py-24 border-b border-gray-100">
-        <div className="container mx-auto px-4 max-w-6xl text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-100/80 text-blue-700 text-xs font-bold mb-6 border border-blue-200/60 shadow-xs">
-            <FaShieldAlt className="text-blue-600" />
-            <span>Independent talent. Serious results.</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-gray-900 tracking-tight leading-tight max-w-4xl mx-auto">
-            Find the right people for the work that matters
-          </h1>
-
-          <p className="text-lg md:text-xl text-gray-600 mt-6 max-w-2xl mx-auto font-normal leading-relaxed">
-            FreelanceHub brings thoughtful clients and proven specialists together. Find your next project, or bring the right person onto your team.
-          </p>
-
-          {/* Search Bar */}
-          <form onSubmit={handleHeroSearch} className="mt-10 max-w-2xl mx-auto flex flex-col sm:flex-row gap-2 bg-white p-2 rounded-2xl shadow-lg border border-gray-200">
-            <div className="flex-1 flex items-center px-4 py-2">
-              <FaSearch className="text-gray-400 mr-3 text-lg" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search jobs by skill (e.g. React, Node.js, Figma)..."
-                className="w-full text-gray-800 placeholder-gray-400 bg-transparent focus:outline-none text-sm md:text-base"
-              />
+    <div className="overflow-hidden">
+      <section className="border-b border-[var(--color-border)] app-muted">
+        <div className="mx-auto grid max-w-[1240px] items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-24">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-primary)]">
+              <FaShieldAlt aria-hidden="true" />
+              Independent talent, professional outcomes
             </div>
-            <button
-              type="submit"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-8 py-3.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
-            >
-              <span>Search</span>
-              <FaArrowRight className="text-xs" />
-            </button>
-          </form>
-
-          {/* Quick CTA Pills */}
-          <div className="mt-8 flex flex-wrap justify-center items-center gap-4 text-sm font-semibold">
-            <span className="text-gray-500">Popular:</span>
-            <Link to="/jobs?category=Web%20Development" className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
-              Web Development
-            </Link>
-            <Link to="/jobs?category=Mobile%20App" className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
-              Mobile App
-            </Link>
-            <Link to="/jobs?category=Design" className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
-              UI/UX Design
-            </Link>
-            <Link to="/jobs?category=Writing" className="px-3 py-1 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
-              Technical Writing
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust & Metrics Bar */}
-      <section className="bg-white py-10 border-b border-gray-100">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <div className="p-4">
-              <div className="text-3xl font-black text-gray-900 tracking-tight">1,500+</div>
-              <div className="text-sm font-medium text-gray-500 mt-1">Verified Freelancers</div>
-            </div>
-            <div className="p-4">
-              <div className="text-3xl font-black text-blue-600 tracking-tight">3,200+</div>
-              <div className="text-sm font-medium text-gray-500 mt-1">Completed Contracts</div>
-            </div>
-            <div className="p-4">
-              <div className="text-3xl font-black text-emerald-600 tracking-tight">99.2%</div>
-              <div className="text-sm font-medium text-gray-500 mt-1">Client Satisfaction</div>
-            </div>
-            <div className="p-4">
-              <div className="text-3xl font-black text-purple-600 tracking-tight">&lt; 24h</div>
-              <div className="text-sm font-medium text-gray-500 mt-1">Average First Proposal</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Explore Categories */}
-      <section className="py-20 bg-gray-50">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl font-bold text-gray-900">Explore by Category</h2>
-            <p className="text-gray-600 mt-3 text-base">
-              Find projects that align with your specialized technical skills or hire domain experts.
+            <h1 className="mt-6 max-w-3xl text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-[64px]">
+              Build the right team for work that matters.
+            </h1>
+            <p className="mt-6 max-w-2xl text-base leading-7 text-muted-market sm:text-lg">
+              Find experienced specialists, compare clear proposals and manage projects with an accountable, role-based workflow.
             </p>
+
+            <form onSubmit={submitSearch} className="mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2 shadow-[var(--shadow-card)] sm:flex-row">
+              <label htmlFor="marketplace-search" className="sr-only">Search projects</label>
+              <div className="flex min-h-11 flex-1 items-center px-3">
+                <FaSearch className="mr-3 text-muted-market" aria-hidden="true" />
+                <input
+                  id="marketplace-search"
+                  type="search"
+                  value={query}
+                  maxLength={80}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search projects, skills or categories"
+                  className="w-full border-0 bg-transparent text-sm outline-none"
+                />
+              </div>
+              <Button type="submit" size="lg" className="sm:w-auto">
+                Search projects
+                <FaArrowRight className="text-xs" aria-hidden="true" />
+              </Button>
+            </form>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {['React', 'UI/UX', 'Mobile apps', 'Technical writing'].map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => navigate(`/jobs?keyword=${encodeURIComponent(term)}`)}
+                  className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-muted-market hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {categories.map((cat, idx) => {
-              const Icon = cat.icon;
+          <aside className="relative hidden min-h-[480px] lg:block" aria-label="Marketplace workspace preview">
+            <div className="absolute inset-y-0 right-0 w-[88%] overflow-hidden rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-float)]">
+              <img
+                src="https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=85"
+                alt="A professional team collaborating around a laptop"
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#101512]/55 via-transparent to-transparent" />
+            </div>
+            <div className="absolute bottom-7 left-0 w-[66%] app-card p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Project workspace</p>
+                  <p className="mt-1 font-bold">A clear path to delivery</p>
+                </div>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                  <FaCheck aria-hidden="true" />
+                </span>
+              </div>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-[var(--color-surface-muted)]">
+                <div className="h-full w-3/4 rounded-full bg-[var(--color-primary)]" />
+              </div>
+              <p className="mt-2 text-xs text-muted-market">Scope, proposals and project status in one place</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--color-border)] bg-[var(--color-surface)] py-16">
+        <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between gap-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Popular expertise</p>
+              <h2 className="mt-2 text-3xl font-extrabold">Explore services and project categories</h2>
+            </div>
+            <Link to="/jobs" className="hidden items-center gap-2 text-sm font-bold text-[var(--color-primary)] sm:flex">
+              View all projects <FaArrowRight className="text-xs" aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {categories.map((category) => {
+              const Icon = category.icon;
               return (
                 <Link
-                  key={idx}
-                  to={`/jobs?category=${encodeURIComponent(cat.name)}`}
-                  className="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-xs hover:shadow-md hover:border-blue-300 transition group flex items-start gap-4"
+                  key={category.name}
+                  to={`/jobs?category=${encodeURIComponent(category.name)}`}
+                  className="group overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] transition hover:-translate-y-1 hover:border-[var(--color-primary)] hover:shadow-[var(--shadow-card)]"
                 >
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-xl shrink-0 border ${cat.color}`}>
-                    <Icon />
+                  <div className="h-36 overflow-hidden">
+                    <img
+                      src={category.image}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                    />
                   </div>
-                  <div>
-                    <h3 className="font-bold text-gray-900 group-hover:text-blue-600 transition text-lg">
-                      {cat.name}
-                    </h3>
-                    <p className="text-xs font-semibold text-gray-500 mt-1">{cat.count}</p>
+                  <div className="p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <h3 className="font-bold">{category.name}</h3>
+                    </div>
+                    <p className="mt-3 text-sm leading-6 text-muted-market">{category.description}</p>
                   </div>
                 </Link>
               );
@@ -153,170 +206,90 @@ const Home = () => {
         </div>
       </section>
 
-      {/* How It Works */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-              Simple 3-Step Workflow
-            </span>
-            <h2 className="text-3xl font-bold text-gray-900 mt-4">How FreelanceHub Works</h2>
-            <p className="text-gray-600 mt-2">
-              Designed for transparency, speed, and real-time collaboration.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-gray-50/80 p-8 rounded-2xl border border-gray-200 text-center relative">
-              <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-black text-lg flex items-center justify-center mx-auto mb-6 shadow-md">
-                1
+      {freelancers.length > 0 && (
+        <section className="bg-[var(--color-bg)] py-16">
+          <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <div className="flex items-end justify-between gap-6">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Talent directory</p>
+                <h2 className="mt-2 text-3xl font-extrabold">Featured independent professionals</h2>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">Post or Browse Jobs</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">
-                Clients post project requirements with budget and timelines. Freelancers discover matching gigs tailored to their tech stack.
-              </p>
+              <Link to="/freelancers" className="hidden text-sm font-bold text-[var(--color-primary)] sm:block">
+                Browse all freelancers
+              </Link>
             </div>
-
-            <div className="bg-gray-50/80 p-8 rounded-2xl border border-gray-200 text-center relative">
-              <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-black text-lg flex items-center justify-center mx-auto mb-6 shadow-md">
-                2
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">Bid & Collaborate</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">
-                Freelancers submit competitive proposals with delivery milestones. Clients review portfolios, accept proposals, and initiate work.
-              </p>
-            </div>
-
-            <div className="bg-gray-50/80 p-8 rounded-2xl border border-gray-200 text-center relative">
-              <div className="w-12 h-12 rounded-full bg-blue-600 text-white font-black text-lg flex items-center justify-center mx-auto mb-6 shadow-md">
-                3
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">Deliver & Review</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">
-                Complete deliverables, mark contracts done, and exchange mutual star ratings and written reviews to build verified reputations.
-              </p>
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {freelancers.slice(0, 4).map((profile) => (
+                <FreelancerCard key={profile._id} profile={profile} />
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Feature Highlights Grid */}
-      <section className="py-20 bg-gray-50 border-t border-gray-100">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+      {projects.length > 0 && (
+        <section className="border-y border-[var(--color-border)] bg-[var(--color-surface)] py-16">
+          <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-                Made for good work
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900 mt-4 leading-tight">
-                A simpler way to work together
-              </h2>
-              <p className="text-gray-600 mt-4 text-base leading-relaxed">
-                From the first conversation to the final handoff, keep the work, feedback, and next steps in one clear place.
-              </p>
-
-              <div className="mt-8 space-y-4">
-                <div className="flex items-start gap-3">
-                  <FaCheckCircle className="text-emerald-500 mt-1 shrink-0" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-sm">Clear expectations</h4>
-                    <p className="text-xs text-gray-600 mt-0.5">Share the brief, budget, and timeline before the work begins.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <FaCheckCircle className="text-emerald-500 mt-1 shrink-0" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-sm">Better matches</h4>
-                    <p className="text-xs text-gray-600 mt-0.5">Compare relevant proposals and choose based on fit, not noise.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <FaCheckCircle className="text-emerald-500 mt-1 shrink-0" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 text-sm">Reputation that travels</h4>
-                    <p className="text-xs text-gray-600 mt-0.5">Build trust through honest reviews after every completed project.</p>
-                  </div>
-                </div>
-              </div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Open opportunities</p>
+              <h2 className="mt-2 text-3xl font-extrabold">Current project briefs</h2>
             </div>
-
-            <div className="bg-white p-8 rounded-3xl shadow-xl border border-gray-200">
-              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
-                <div>
-                  <h4 className="font-bold text-gray-900">A healthy project brief</h4>
-                  <p className="text-xs text-gray-500">The details clients and freelancers actually need</p>
-                </div>
-                <div className="flex items-center text-amber-500 gap-1 text-sm font-bold bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
-                  <FaStar />
-                  <span>Trusted by both sides</span>
-                </div>
-              </div>
-
-              <div className="space-y-4 text-sm">
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex justify-between items-center">
-                  <span className="font-semibold text-gray-700">A clear scope</span>
-                  <span className="font-bold text-blue-600">What needs to be done</span>
-                </div>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex justify-between items-center">
-                  <span className="font-semibold text-gray-700">A fair budget</span>
-                  <span className="font-bold text-emerald-600">Value for good work</span>
-                </div>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex justify-between items-center">
-                  <span className="font-semibold text-gray-700">A real timeline</span>
-                  <span className="font-bold text-purple-600">No surprise deadlines</span>
-                </div>
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex justify-between items-center">
-                  <span className="font-semibold text-gray-700">A shared finish line</span>
-                  <span className="font-bold text-gray-800">Work you can be proud of</span>
-                </div>
-              </div>
-
-              <div className="mt-8 flex gap-3">
-                <Link
-                  to="/jobs"
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-center text-sm transition"
-                >
-                  Explore Jobs Live
-                </Link>
-                <Link
-                  to="/register"
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-3 px-4 rounded-xl text-center text-sm transition"
-                >
-                  Create Account
-                </Link>
-              </div>
+            <div className="mt-8 grid gap-5 md:grid-cols-2">
+              {projects.map((job) => (
+                <JobCard key={job._id} job={job} />
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Final Call to Action */}
-      <section className="bg-blue-600 text-white py-16">
-        <div className="container mx-auto px-4 max-w-4xl text-center">
-          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-            Ready to get moving?
-          </h2>
-          <p className="mt-4 text-blue-100 text-base max-w-xl mx-auto">
-            Join a community built around useful briefs, honest proposals, and work that gets finished.
-          </p>
-          <div className="mt-8 flex justify-center gap-4">
-            <Link
-              to="/register"
-              className="bg-white text-blue-600 hover:bg-gray-100 font-bold px-8 py-3.5 rounded-xl shadow-lg transition"
-            >
-              Get Started Free
+      {reviews.length > 0 && (
+        <section className="bg-[var(--color-surface-muted)] py-16">
+          <div className="mx-auto max-w-[1240px] px-4 sm:px-6 lg:px-8">
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Published feedback</p>
+              <h2 className="mt-2 text-3xl font-extrabold">Recent project reviews</h2>
+            </div>
+            <div className="mt-8 grid gap-5 md:grid-cols-3">
+              {reviews.map((review) => (
+                <article key={review._id} className="app-card p-6">
+                  <div className="flex items-center gap-1 text-[var(--color-accent)]" aria-label={`${review.rating} out of 5 stars`}>
+                    {Array.from({ length: 5 }, (_, index) => (
+                      <FaStar key={index} className={index < review.rating ? '' : 'opacity-20'} />
+                    ))}
+                  </div>
+                  <p className="mt-5 min-h-20 text-sm leading-6">{review.comment}</p>
+                  <p className="mt-5 text-sm font-bold">{review.reviewer?.name || 'Marketplace member'}</p>
+                  {review.job?.title && <p className="mt-1 text-xs text-muted-market">{review.job.title}</p>}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="bg-[var(--color-primary)] py-16 text-white">
+        <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-8 px-4 sm:px-6 md:flex-row md:items-center lg:px-8">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/70">Start a project</p>
+            <h2 className="mt-2 max-w-2xl text-3xl font-extrabold">Turn a clear brief into meaningful work.</h2>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link to="/post-job" className="inline-flex h-12 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-[var(--color-primary)]">
+              Post a project
             </Link>
-            <Link
-              to="/login"
-              className="bg-blue-700 hover:bg-blue-800 text-white font-bold px-8 py-3.5 rounded-xl border border-blue-500 shadow-lg transition"
-            >
-              Sign in
+            <Link to="/freelancers" className="inline-flex h-12 items-center justify-center rounded-xl border border-white/30 px-5 text-sm font-bold text-white">
+              Explore talent
             </Link>
           </div>
         </div>
       </section>
+
+      {status === 'error' && (
+        <p className="mx-auto max-w-[1240px] px-4 py-4 text-sm text-muted-market" role="status">
+          Some marketplace content is temporarily unavailable.
+        </p>
+      )}
     </div>
   );
 };

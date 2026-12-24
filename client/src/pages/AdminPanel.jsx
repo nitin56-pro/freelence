@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/AuthContextValue';
 import { Navigate } from 'react-router-dom';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
@@ -10,6 +10,8 @@ const AdminPanel = () => {
   const [stats, setStats] = useState({ users: 0, jobs: 0, proposals: 0 });
   const [users, setUsers] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [securityLogs, setSecurityLogs] = useState([]);
+  const [moderation, setModeration] = useState({ reports: [], disputes: [] });
   const [loading, setLoading] = useState(true);
 
   // Hook must be called unconditionally before any early returns
@@ -19,15 +21,19 @@ const AdminPanel = () => {
     const fetchAdminData = async () => {
       try {
         setLoading(true);
-        const [statsRes, usersRes, jobsRes] = await Promise.all([
+        const [statsRes, usersRes, jobsRes, logsRes, moderationRes] = await Promise.all([
           api.get('/admin/stats'),
           api.get('/admin/users'),
-          api.get('/admin/jobs')
+          api.get('/admin/jobs'),
+          api.get('/admin/security-logs'),
+          api.get('/moderation')
         ]);
 
         setStats(statsRes.data);
         setUsers(usersRes.data);
         setJobs(jobsRes.data);
+        setSecurityLogs(logsRes.data);
+        setModeration(moderationRes.data);
       } catch (error) {
         console.error('Admin data fetch error', error);
         toast.error('Could not load all admin data');
@@ -68,6 +74,25 @@ const AdminPanel = () => {
     }
   };
 
+  const resolveModeration = async (type, id, status) => {
+    const resolution = window.prompt('Enter the resolution or moderation decision:');
+    if (!resolution?.trim()) return;
+    try {
+      await api.put('/moderation/resolve', { type, id, status, resolution: resolution.trim() });
+      setModeration((current) => ({
+        reports: type === 'report'
+          ? current.reports.map((item) => item._id === id ? { ...item, status, resolution } : item)
+          : current.reports,
+        disputes: type === 'dispute'
+          ? current.disputes.map((item) => item._id === id ? { ...item, status, resolution } : item)
+          : current.disputes
+      }));
+      toast.success('Moderation item resolved');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to resolve moderation item');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -100,6 +125,39 @@ const AdminPanel = () => {
               <h3 className="text-3xl font-black text-gray-900 mt-1">{stats.users || stats.totalUsers || users.length}</h3>
             </div>
           </div>
+
+          <section className="bg-white rounded-2xl shadow-xs border border-gray-200 mb-10 overflow-hidden">
+            <div className="bg-gray-50/80 px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-bold text-gray-900">Security & Admin Activity</h2>
+              <p className="mt-1 text-xs text-gray-500">Most recent account and project deletion events</p>
+            </div>
+            {securityLogs.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-gray-50 text-xs uppercase text-gray-500 font-bold">
+                    <tr>
+                      <th className="px-6 py-3">Activity</th>
+                      <th className="px-6 py-3">Administrator</th>
+                      <th className="px-6 py-3">IP address</th>
+                      <th className="px-6 py-3">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {securityLogs.map((log) => (
+                      <tr key={log._id}>
+                        <td className="px-6 py-4 font-semibold text-gray-800">{log.action}</td>
+                        <td className="px-6 py-4 text-gray-600">{log.actor?.name || 'Unknown user'}</td>
+                        <td className="px-6 py-4 font-mono text-xs text-gray-500">{log.ipAddress || 'Unavailable'}</td>
+                        <td className="px-6 py-4 text-gray-500">{new Date(log.createdAt).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="px-6 py-8 text-sm text-gray-500">No administrative events have been recorded yet.</p>
+            )}
+          </section>
 
           <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs flex items-center gap-5">
             <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl border border-emerald-100">
@@ -177,6 +235,43 @@ const AdminPanel = () => {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {/* Moderation Queue */}
+        <div className="app-card mb-10 p-6">
+          <h2 className="text-lg font-bold">Reports & Disputes</h2>
+          {(moderation.reports.length === 0 && moderation.disputes.length === 0) ? (
+            <p className="mt-3 text-sm text-muted-market">No moderation items are waiting for review.</p>
+          ) : (
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              {moderation.reports.map((report) => (
+                <article key={report._id} className="rounded-xl border border-[var(--color-border)] p-4">
+                  <p className="text-xs font-bold uppercase text-[var(--color-primary)]">Report · {report.reason}</p>
+                  <p className="mt-2 text-sm">{report.description}</p>
+                  <p className="mt-2 text-xs text-muted-market">Status: {report.status}</p>
+                  {report.status !== 'resolved' && report.status !== 'dismissed' && (
+                    <div className="mt-4 flex gap-2">
+                      <button type="button" onClick={() => resolveModeration('report', report._id, 'resolved')} className="rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-bold text-white">Resolve</button>
+                      <button type="button" onClick={() => resolveModeration('report', report._id, 'dismissed')} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-bold">Dismiss</button>
+                    </div>
+                  )}
+                </article>
+              ))}
+              {moderation.disputes.map((dispute) => (
+                <article key={dispute._id} className="rounded-xl border border-[var(--color-border)] p-4">
+                  <p className="text-xs font-bold uppercase text-[var(--color-primary)]">Dispute</p>
+                  <p className="mt-2 text-sm">{dispute.reason}</p>
+                  <p className="mt-2 text-xs text-muted-market">Status: {dispute.status}</p>
+                  {dispute.status !== 'resolved' && dispute.status !== 'closed' && (
+                    <div className="mt-4 flex gap-2">
+                      <button type="button" onClick={() => resolveModeration('dispute', dispute._id, 'resolved')} className="rounded-lg bg-[var(--color-primary)] px-3 py-2 text-xs font-bold text-white">Resolve</button>
+                      <button type="button" onClick={() => resolveModeration('dispute', dispute._id, 'closed')} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-bold">Close</button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Jobs Table */}

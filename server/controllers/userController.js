@@ -1,4 +1,36 @@
 const User = require('../models/User');
+const handleControllerError = require('../utils/handleControllerError');
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const getFreelancers = async (req, res) => {
+    try {
+        const pageValue = Number.parseInt(req.query.page, 10);
+        const page = Number.isInteger(pageValue) && pageValue > 0 ? Math.min(pageValue, 1000) : 1;
+        const limit = 12;
+        const filter = { role: 'freelancer' };
+        if (typeof req.query.keyword === 'string' && req.query.keyword.trim()) {
+            const keyword = escapeRegex(req.query.keyword.trim().slice(0, 80));
+            filter.$or = [
+                { name: { $regex: keyword, $options: 'i' } },
+                { bio: { $regex: keyword, $options: 'i' } },
+                { skills: { $regex: keyword, $options: 'i' } }
+            ];
+        }
+
+        const [freelancers, total] = await Promise.all([
+            User.find(filter)
+                .select('name avatar bio skills hourlyRate location rating totalReviews')
+                .sort({ rating: -1, totalReviews: -1, createdAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit),
+            User.countDocuments(filter)
+        ]);
+        res.json({ freelancers, total, page, pages: Math.ceil(total / limit) });
+    } catch (error) {
+        handleControllerError(res, error, 'Freelancer directory');
+    }
+};
 
 // @desc    Get user profile data
 // @route   GET /api/users/profile
@@ -11,7 +43,7 @@ const getProfile = async (req, res) => {
         }
         res.json(user);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Profile retrieval');
     }
 };
 
@@ -26,27 +58,55 @@ const updateProfile = async (req, res) => {
             return res.status(404).json({ message: 'User not found' });
         }
 
-        // Update basic fields
-        if (req.body.name) user.name = req.body.name;
-        if (req.body.bio !== undefined) user.bio = req.body.bio;
-        if (req.body.avatar !== undefined) user.avatar = req.body.avatar;
-        if (req.body.location !== undefined) user.location = req.body.location;
+        if (req.body.name !== undefined) {
+            if (typeof req.body.name !== 'string' || !req.body.name.trim() || req.body.name.trim().length > 80) {
+                return res.status(400).json({ message: 'Name must be between 1 and 80 characters' });
+            }
+            user.name = req.body.name.trim();
+        }
+        if (req.body.bio !== undefined) {
+            if (typeof req.body.bio !== 'string' || req.body.bio.length > 2000) {
+                return res.status(400).json({ message: 'Bio must be 2000 characters or fewer' });
+            }
+            user.bio = req.body.bio.trim();
+        }
+        if (req.body.avatar !== undefined) {
+            try {
+                const avatarUrl = new URL(req.body.avatar);
+                if (avatarUrl.protocol !== 'https:') throw new Error('Invalid avatar URL');
+                user.avatar = avatarUrl.toString();
+            } catch {
+                return res.status(400).json({ message: 'Avatar must be a valid HTTPS URL' });
+            }
+        }
+        if (req.body.location !== undefined) {
+            if (typeof req.body.location !== 'string' || req.body.location.length > 100) {
+                return res.status(400).json({ message: 'Location must be 100 characters or fewer' });
+            }
+            user.location = req.body.location.trim();
+        }
 
         // For freelancers
         if (req.body.skills !== undefined) {
             if (typeof req.body.skills === 'string') {
-                user.skills = req.body.skills.split(',').map(s => s.trim()).filter(Boolean);
+                user.skills = req.body.skills.split(',').map(s => s.trim()).filter(Boolean).slice(0, 30);
             } else if (Array.isArray(req.body.skills)) {
-                user.skills = req.body.skills;
+                user.skills = req.body.skills.filter((skill) => typeof skill === 'string').map((skill) => skill.trim()).filter(Boolean).slice(0, 30);
             }
         }
         if (req.body.hourlyRate !== undefined) {
-            user.hourlyRate = Number(req.body.hourlyRate) || 0;
+            const hourlyRate = Number(req.body.hourlyRate);
+            if (!Number.isFinite(hourlyRate) || hourlyRate < 0 || hourlyRate > 1000000) {
+                return res.status(400).json({ message: 'Please provide a valid hourly rate' });
+            }
+            user.hourlyRate = hourlyRate;
         }
 
-        // For clients
         if (req.body.company !== undefined) {
-            user.company = req.body.company;
+            if (typeof req.body.company !== 'string' || req.body.company.length > 120) {
+                return res.status(400).json({ message: 'Company name must be 120 characters or fewer' });
+            }
+            user.company = req.body.company.trim();
         }
 
         const updatedUser = await user.save();
@@ -66,7 +126,7 @@ const updateProfile = async (req, res) => {
             totalReviews: updatedUser.totalReviews || 0
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Profile update');
     }
 };
 
@@ -75,19 +135,21 @@ const updateProfile = async (req, res) => {
 // @access  Public
 const getUserById = async (req, res) => {
     try {
-        const user = await User.findById(req.params.id).select('-password');
+        const user = await User.findById(req.params.id)
+            .select('name role avatar bio skills hourlyRate company location rating totalReviews createdAt');
 
-        if (user) {
+        if (user && user.role === 'freelancer') {
             res.json(user);
         } else {
             res.status(404).json({ message: 'User not found' });
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Public profile retrieval');
     }
 };
 
 module.exports = {
+    getFreelancers,
     getProfile,
     updateProfile,
     getUserById

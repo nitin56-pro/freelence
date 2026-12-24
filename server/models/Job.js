@@ -10,26 +10,34 @@ const jobSchema = new mongoose.Schema({
     },
     title: {
         type: String,
-        required: true // Job ka title kya hai
+        required: true,
+        trim: true,
+        maxlength: 120
     },
     description: {
         type: String,
-        required: true // Kaam ka poora detail
+        required: true,
+        maxlength: 5000
     },
     category: {
         type: String,
-        required: true // Like Web Dev, Graphics Design, etc.
+        required: true,
+        trim: true,
+        maxlength: 80
     },
     skillsRequired: {
-        type: [String] // Example: ['React', 'Node.js']
+        type: [{ type: String, trim: true, maxlength: 40 }],
+        validate: [(skills) => skills.length <= 30, 'A maximum of 30 skills is allowed']
     },
     budgetMin: {
         type: Number,
-        required: true
+        required: true,
+        min: 0
     },
     budgetMax: {
         type: Number,
-        required: true
+        required: true,
+        min: 0
     },
     deadline: {
         type: Date // Kab tak kaam complete chahiye
@@ -44,5 +52,7 @@ const jobSchema = new mongoose.Schema({
         default: Date.now
     }
 });
+
+jobSchema.index({ status: 1, category: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Job', jobSchema);

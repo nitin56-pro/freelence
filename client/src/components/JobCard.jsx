@@ -27,7 +27,7 @@ const JobCard = ({ job }) => {
     : 'bg-gray-100 text-gray-800 border-gray-200';
 
   return (
-    <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between">
+    <div className="app-card p-6 transition-all flex flex-col justify-between">
       <div>
         <div className="flex justify-between items-start gap-4 mb-3">
           <div>

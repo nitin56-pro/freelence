@@ -1,9 +1,10 @@
 import { useState, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/AuthContextValue';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { FaBriefcase, FaDollarSign, FaCalendarAlt, FaTags } from 'react-icons/fa';
+import Button from '../components/Button';
 
 const PostJob = () => {
   const { user } = useContext(AuthContext);
@@ -65,8 +66,8 @@ const PostJob = () => {
 
   if (user?.role !== 'client') {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 text-center max-w-md">
+      <div className="app-muted min-h-screen flex items-center justify-center p-4">
+        <div className="app-card p-8 text-center max-w-md">
           <h2 className="text-2xl font-bold text-red-600 mb-2">Access Restricted</h2>
           <p className="text-gray-600 text-sm">
             Only registered Client accounts can post new projects. You are currently logged in as a <span className="font-bold capitalize">{user?.role}</span>.
@@ -77,9 +78,9 @@ const PostJob = () => {
   }
 
   return (
-    <div className="bg-gray-50 min-h-screen py-10">
+    <div className="app-muted min-h-screen py-10">
       <div className="container mx-auto px-4 max-w-3xl">
-        <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 sm:p-10">
+        <div className="app-card p-6 sm:p-10">
           <div className="border-b border-gray-100 pb-6 mb-8">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
               Client Portal
@@ -219,13 +220,9 @@ const PostJob = () => {
             </div>
 
             <div className="pt-4">
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md transition disabled:bg-blue-300 text-base"
-              >
+              <Button type="submit" size="lg" disabled={loading} className="w-full">
                 {loading ? 'Publishing Project...' : 'Publish Project Now'}
-              </button>
+              </Button>
             </div>
           </form>
         </div>

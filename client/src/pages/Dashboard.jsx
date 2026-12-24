@@ -1,274 +1,266 @@
-import { useState, useEffect, useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import {
+  FaArrowRight,
+  FaBriefcase,
+  FaFileAlt,
+  FaPaperPlane,
+  FaPlus,
+  FaStar,
+  FaUsers
+} from 'react-icons/fa';
+import { AuthContext } from '../context/AuthContextValue';
 import api from '../utils/api';
-import toast from 'react-hot-toast';
-import JobCard from '../components/JobCard';
-import { FaPlusCircle, FaBriefcase, FaPaperPlane, FaStar, FaUsers } from 'react-icons/fa';
+import Button from '../components/Button';
 
 const Dashboard = () => {
   const { user } = useContext(AuthContext);
   const [items, setItems] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [adminStats, setAdminStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const fetchData = async () => {
+    let active = true;
+    if (!user?.role) return () => {};
+
+    const load = async () => {
       try {
-        setLoading(true);
         if (user.role === 'client') {
-          const res = await api.get('/jobs/my-jobs');
-          setItems(res.data);
+          const [jobsResponse, contractsResponse] = await Promise.all([
+            api.get('/jobs/my-jobs'),
+            api.get('/contracts/my-contracts')
+          ]);
+          if (active) {
+            setItems(jobsResponse.data);
+            setContracts(contractsResponse.data);
+          }
         } else if (user.role === 'freelancer') {
-          const res = await api.get('/proposals/my-proposals');
-          setItems(res.data);
+          const [proposalsResponse, contractsResponse] = await Promise.all([
+            api.get('/proposals/my-proposals'),
+            api.get('/contracts/my-contracts')
+          ]);
+          if (active) {
+            setItems(proposalsResponse.data);
+            setContracts(contractsResponse.data);
+          }
         } else if (user.role === 'admin') {
-          const res = await api.get('/admin/stats');
-          setItems(res.data);
+          const response = await api.get('/admin/stats');
+          if (active) setAdminStats(response.data);
         }
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-        toast.error('Failed to load dashboard data');
+      } catch (requestError) {
+        if (active) setError(requestError.response?.data?.message || 'Could not load dashboard data');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
-    if (user?.role) {
-      if (user.token?.startsWith('demo-token-')) {
-        setItems([]);
-        setLoading(false);
-        return;
-      }
-      fetchData();
-    }
+    load();
+    return () => {
+      active = false;
+    };
   }, [user?.role]);
 
+  const openProjects = items.filter((job) => job.status === 'open').length;
+  const activeProjects = items.filter((job) => job.status === 'in-progress').length;
+  const receivedProposals = items.reduce((total, job) => total + (job.proposalsCount || 0), 0);
+  const pendingProposals = items.filter((proposal) => proposal.status === 'pending').length;
+  const acceptedProposals = items.filter((proposal) => proposal.status === 'accepted').length;
+
+  const metrics = user?.role === 'client'
+    ? [
+        { label: 'Open projects', value: openProjects, icon: FaBriefcase },
+        { label: 'Active projects', value: activeProjects, icon: FaFileAlt },
+        { label: 'Received proposals', value: receivedProposals, icon: FaPaperPlane }
+      ]
+    : user?.role === 'freelancer'
+      ? [
+          { label: 'Pending proposals', value: pendingProposals, icon: FaPaperPlane },
+          { label: 'Accepted proposals', value: acceptedProposals, icon: FaFileAlt },
+          { label: 'Active contracts', value: contracts.filter((contract) => contract.status === 'active').length, icon: FaBriefcase }
+        ]
+      : [
+          { label: 'Users', value: adminStats?.users || 0, icon: FaUsers },
+          { label: 'Projects', value: adminStats?.jobs || 0, icon: FaBriefcase },
+          { label: 'Proposals', value: adminStats?.proposals || 0, icon: FaPaperPlane },
+          { label: 'Reviews', value: adminStats?.reviews || 0, icon: FaStar }
+        ];
+
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
-      <div className="container mx-auto px-4 max-w-5xl">
-        {/* Welcome Header */}
-        <div className="bg-white rounded-2xl shadow-xs p-6 sm:p-8 mb-8 border border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="app-muted min-h-screen py-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <header className="app-card flex flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-              user?.role === 'admin' ? 'bg-amber-100 text-amber-800' :
-              user?.role === 'client' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
-            }`}>
-              {user?.role} Workspace
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mt-2">
-              Welcome back, {user?.name}!
-            </h1>
-            <p className="text-gray-500 text-sm mt-0.5">
-              Manage your active proposals, contracts, and platform interactions.
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">
+              {user?.role || 'Member'} workspace
+            </p>
+            <h1 className="mt-2 text-3xl font-extrabold">Welcome back, {user?.name || 'member'}.</h1>
+            <p className="mt-2 text-sm text-muted-market">
+              Review your current marketplace activity and next actions.
             </p>
           </div>
-
           {user?.role === 'client' && (
-            <Link
-              to="/post-job"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition shadow-sm flex items-center gap-2 shrink-0"
-            >
-              <FaPlusCircle />
-              <span>Post New Project</span>
+            <Link to="/post-job">
+              <Button size="lg">
+                <FaPlus aria-hidden="true" />
+                Post a project
+              </Button>
             </Link>
           )}
-
           {user?.role === 'freelancer' && (
-            <Link
-              to="/jobs"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition shadow-sm flex items-center gap-2 shrink-0"
-            >
-              <FaBriefcase />
-              <span>Browse Projects</span>
+            <Link to="/jobs">
+              <Button size="lg">
+                Browse projects
+                <FaArrowRight className="text-xs" aria-hidden="true" />
+              </Button>
             </Link>
           )}
-        </div>
+          {user?.role === 'admin' && (
+            <Link to="/admin">
+              <Button size="lg">Open admin console</Button>
+            </Link>
+          )}
+        </header>
 
-        {/* CLIENT DASHBOARD */}
-        {user?.role === 'client' && (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">My Posted Projects ({items.length})</h2>
-                <p className="text-xs text-gray-500">Track incoming proposals and project statuses</p>
-              </div>
-            </div>
-
-            {loading ? (
-              <div className="py-16 text-center">
-                <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-gray-400 text-sm">Loading your posted projects...</p>
-              </div>
-            ) : items.length === 0 ? (
-              <div className="bg-white p-12 text-center rounded-2xl border border-gray-200 shadow-xs">
-                <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-                  <FaBriefcase />
-                </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">No Projects Posted Yet</h3>
-                <p className="text-gray-500 text-sm mb-6 max-w-sm mx-auto">
-                  Post your first project requirement and start receiving bids from top freelancers.
-                </p>
-                <Link
-                  to="/post-job"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition shadow-sm inline-flex items-center gap-2"
-                >
-                  <FaPlusCircle />
-                  <span>Post Your First Project</span>
-                </Link>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {items.map((job) => (
-                  <JobCard key={job._id} job={job} />
-                ))}
-              </div>
-            )}
-          </div>
+        {error && (
+          <p className="mt-5 rounded-xl border border-[color:var(--color-danger)]/20 bg-[var(--color-surface)] p-4 text-sm text-[var(--color-danger)]" role="alert">
+            {error}
+          </p>
         )}
 
-        {/* FREELANCER DASHBOARD */}
-        {user?.role === 'freelancer' && (
-          <div>
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">My Submitted Proposals ({items.length})</h2>
-                <p className="text-xs text-gray-500">Track bid statuses and client decisions</p>
-              </div>
-            </div>
+        {!loading && (
+          <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Workspace overview">
+            {metrics.map((metric) => {
+              const Icon = metric.icon;
+              return (
+                <article key={metric.label} className="app-card p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-market">{metric.label}</p>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                      <Icon aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-4 text-3xl font-extrabold">{metric.value}</p>
+                </article>
+              );
+            })}
+          </section>
+        )}
 
-            {loading ? (
-              <div className="py-16 text-center">
-                <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-gray-400 text-sm">Loading your proposals...</p>
-              </div>
-            ) : items.length === 0 ? (
-              <div className="bg-white p-12 text-center rounded-2xl border border-gray-200 shadow-xs">
-                <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-                  <FaPaperPlane />
+        {loading ? (
+          <div className="py-16 text-center text-sm text-muted-market" role="status">Loading workspace…</div>
+        ) : (
+          <>
+            {user?.role === 'client' && (
+              <section className="mt-8">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Project management</p>
+                    <h2 className="mt-2 text-2xl font-extrabold">Posted projects</h2>
+                  </div>
+                  <Link to="/post-job" className="hidden text-sm font-bold text-[var(--color-primary)] sm:block">Create another</Link>
                 </div>
-                <h3 className="text-lg font-bold text-gray-900 mb-1">No Proposals Submitted Yet</h3>
-                <p className="text-gray-500 text-sm mb-6 max-w-sm mx-auto">
-                  Browse open project listings and submit your technical bids to win clients.
-                </p>
-                <Link
-                  to="/jobs"
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition shadow-sm inline-block"
-                >
-                  Browse Available Jobs
-                </Link>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {items.map((proposal) => {
-                  const job = proposal.job || {};
-                  return (
-                    <div
-                      key={proposal._id}
-                      className="bg-white p-6 rounded-2xl shadow-xs border border-gray-200 hover:border-blue-200 transition"
-                    >
-                      <div className="flex flex-wrap justify-between items-start gap-4">
-                        <div>
-                          <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
-                            {job.category || 'General'}
-                          </span>
-                          <h3 className="font-bold text-lg text-gray-900 mt-1 hover:text-blue-600 transition">
-                            <Link to={`/jobs/${job._id || proposal.job}`}>
-                              {job.title || 'Project Information'}
-                            </Link>
-                          </h3>
-                          {job.client?.name && (
-                            <p className="text-xs text-gray-500 mt-0.5">
-                              Client: <strong className="text-gray-700">{job.client.name}</strong>
-                              {job.client.company && ` (${job.client.company})`}
-                            </p>
-                          )}
+                {items.length === 0 ? (
+                  <EmptyState
+                    title="No projects posted yet"
+                    message="Publish a clear brief to begin receiving proposals."
+                    action="/post-job"
+                    actionLabel="Post your first project"
+                  />
+                ) : (
+                  <div className="mt-5 grid gap-5 md:grid-cols-2">
+                    {items.map((job) => (
+                      <article key={job._id} className="app-card p-5">
+                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-primary)]">{job.category}</p>
+                        <h3 className="mt-2 text-lg font-bold">
+                          <Link to={`/jobs/${job._id}`} className="hover:text-[var(--color-primary)]">{job.title}</Link>
+                        </h3>
+                        <p className="mt-3 text-sm text-muted-market">₹{Number(job.budgetMin).toLocaleString('en-IN')}–₹{Number(job.budgetMax).toLocaleString('en-IN')}</p>
+                        <div className="mt-5 flex items-center justify-between border-t border-[var(--color-border)] pt-4 text-xs">
+                          <span className="font-bold capitalize">{job.status}</span>
+                          <Link to={`/jobs/${job._id}`} className="font-bold text-[var(--color-primary)]">View project</Link>
                         </div>
-
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                            proposal.status === 'accepted'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : proposal.status === 'rejected'
-                              ? 'bg-red-100 text-red-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {proposal.status}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-6 text-sm text-gray-600 mt-4 pt-4 border-t border-gray-100">
-                        <span>Your Bid: <strong className="text-emerald-700">${proposal.proposedBudget}</strong></span>
-                        <span>Delivery: <strong className="text-gray-900">{proposal.deliveryDays} Days</strong></span>
-                        {job.status && (
-                          <span>Project Status: <strong className="text-gray-900 capitalize">{job.status}</strong></span>
-                        )}
-                        <Link
-                          to={`/jobs/${job._id || proposal.job}`}
-                          className="ml-auto text-blue-600 hover:text-blue-700 font-semibold text-sm"
-                        >
-                          View Project & Cover Letter →
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
-          </div>
-        )}
 
-        {/* ADMIN DASHBOARD */}
-        {user?.role === 'admin' && (
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-6">System Operational Overview</h2>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs text-center">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3 text-xl">
-                  <FaUsers />
+            {user?.role === 'freelancer' && (
+              <section className="mt-8">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--color-primary)]">Proposal activity</p>
+                  <h2 className="mt-2 text-2xl font-extrabold">Submitted proposals</h2>
                 </div>
-                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Total Users</h3>
-                <p className="text-3xl font-black text-gray-900 mt-1">{items.users || items.totalUsers || 0}</p>
-              </div>
+                {items.length === 0 ? (
+                  <EmptyState
+                    title="No proposals submitted"
+                    message="Browse open projects and submit a focused proposal."
+                    action="/jobs"
+                    actionLabel="Browse projects"
+                  />
+                ) : (
+                  <div className="mt-5 space-y-4">
+                    {items.map((proposal) => (
+                      <article key={proposal._id} className="app-card p-5">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--color-primary)]">
+                              {proposal.job?.category || 'Project'}
+                            </p>
+                            <h3 className="mt-2 text-lg font-bold">
+                              <Link to={`/jobs/${proposal.job?._id || proposal.job}`} className="hover:text-[var(--color-primary)]">
+                                {proposal.job?.title || 'Project details'}
+                              </Link>
+                            </h3>
+                          </div>
+                          <span className="w-fit rounded-full border border-[var(--color-border)] px-3 py-1 text-xs font-bold capitalize">
+                            {proposal.status}
+                          </span>
+                        </div>
+                        <div className="mt-5 grid gap-3 border-t border-[var(--color-border)] pt-4 text-sm text-muted-market sm:grid-cols-2">
+                          <p>Bid: <strong className="text-[var(--color-text)]">₹{Number(proposal.proposedBudget).toLocaleString('en-IN')}</strong></p>
+                          <p>Delivery: <strong className="text-[var(--color-text)]">{proposal.deliveryDays} days</strong></p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
-              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs text-center">
-                <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 text-xl">
-                  <FaBriefcase />
+            {contracts.length > 0 && (
+              <section className="mt-8">
+                <h2 className="text-2xl font-extrabold">Contracts</h2>
+                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                  {contracts.map((contract) => (
+                    <article key={contract._id} className="app-card p-5">
+                      <p className="font-bold">{contract.job?.title || 'Marketplace contract'}</p>
+                      <p className="mt-2 text-sm text-muted-market">
+                        ₹{Number(contract.amount).toLocaleString('en-IN')} · <span className="capitalize">{contract.status}</span>
+                      </p>
+                    </article>
+                  ))}
                 </div>
-                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Total Projects</h3>
-                <p className="text-3xl font-black text-gray-900 mt-1">{items.jobs || items.totalJobs || 0}</p>
-              </div>
-
-              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs text-center">
-                <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mx-auto mb-3 text-xl">
-                  <FaPaperPlane />
-                </div>
-                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Total Proposals</h3>
-                <p className="text-3xl font-black text-gray-900 mt-1">{items.proposals || items.totalProposals || 0}</p>
-              </div>
-
-              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs text-center">
-                <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3 text-xl">
-                  <FaStar />
-                </div>
-                <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider">Total Reviews</h3>
-                <p className="text-3xl font-black text-gray-900 mt-1">{items.reviews || items.totalReviews || 0}</p>
-              </div>
-            </div>
-
-            <div className="text-center">
-              <Link
-                to="/admin"
-                className="inline-block bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 px-8 rounded-xl shadow-sm transition"
-              >
-                Open Admin Management Console
-              </Link>
-            </div>
-          </div>
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 };
+
+const EmptyState = ({ title, message, action, actionLabel }) => (
+  <div className="app-card mt-5 p-10 text-center">
+    <h3 className="text-lg font-bold">{title}</h3>
+    <p className="mx-auto mt-2 max-w-md text-sm text-muted-market">{message}</p>
+    <Link to={action}>
+      <Button size="lg" className="mt-6">{actionLabel}</Button>
+    </Link>
+  </div>
+);
 
 export default Dashboard;

@@ -15,15 +15,19 @@ const proposalSchema = new mongoose.Schema({
     },
     coverLetter: {
         type: String,
-        required: true // Freelancer ka message client ke liye
+        required: true,
+        maxlength: 5000
     },
     proposedBudget: {
         type: Number,
-        required: true // Kitne paise me kaam karega
+        required: true,
+        min: 0
     },
     deliveryDays: {
         type: Number,
-        required: true // Kitne din me kaam dega
+        required: true,
+        min: 1,
+        max: 3650
     },
     status: {
         type: String,
@@ -35,5 +39,9 @@ const proposalSchema = new mongoose.Schema({
         default: Date.now
     }
 });
+
+proposalSchema.index({ job: 1, freelancer: 1 }, { unique: true });
+proposalSchema.index({ freelancer: 1, createdAt: -1 });
+proposalSchema.index({ job: 1, status: 1 });
 
 module.exports = mongoose.model('Proposal', proposalSchema);

@@ -1,5 +1,8 @@
 const Proposal = require('../models/Proposal');
 const Job = require('../models/Job');
+const Contract = require('../models/Contract');
+const Notification = require('../models/Notification');
+const handleControllerError = require('../utils/handleControllerError');
 
 // @desc    Submit a proposal for a job
 // @route   POST /api/proposals
@@ -16,6 +19,13 @@ const submitProposal = async (req, res) => {
 
         if (!jobId || !coverLetter || proposedBudget === undefined || deliveryDays === undefined) {
             return res.status(400).json({ message: 'Please provide all proposal fields' });
+        }
+        const budget = Number(proposedBudget);
+        const days = Number(deliveryDays);
+        if (typeof coverLetter !== 'string' || !coverLetter.trim() || coverLetter.length > 5000 ||
+            !Number.isFinite(budget) || budget < 0 ||
+            !Number.isInteger(days) || days < 1 || days > 3650) {
+            return res.status(400).json({ message: 'Please provide a valid budget, delivery time, and cover letter' });
         }
 
         // Check if job exists and is open
@@ -38,15 +48,15 @@ const submitProposal = async (req, res) => {
             job: jobId,
             freelancer: req.user.id,
             coverLetter,
-            proposedBudget: Number(proposedBudget),
-            deliveryDays: Number(deliveryDays)
+            proposedBudget: budget,
+            deliveryDays: days
         });
 
         const createdProposal = await proposal.save();
         res.status(201).json(createdProposal);
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Proposal submission');
     }
 };
 
@@ -66,13 +76,13 @@ const getProposalsForJob = async (req, res) => {
 
         // Fetch proposals and populate freelancer details
         const proposals = await Proposal.find({ job: jobId })
-            .populate('freelancer', 'name email skills hourlyRate rating totalReviews avatar bio location')
+            .populate('freelancer', 'name skills hourlyRate rating totalReviews avatar bio location')
             .sort({ createdAt: -1 });
 
         res.json(proposals);
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Project proposal listing');
     }
 };
 
@@ -97,7 +107,7 @@ const getMyProposals = async (req, res) => {
         res.json(proposals);
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Freelancer proposal listing');
     }
 };
 
@@ -106,12 +116,19 @@ const getMyProposals = async (req, res) => {
 // @access  Private (Client only)
 const acceptProposal = async (req, res) => {
     try {
+        if (req.user.role !== 'client') {
+            return res.status(403).json({ message: 'Only clients can accept proposals' });
+        }
         const proposal = await Proposal.findById(req.params.id).populate('job');
 
         if (!proposal) return res.status(404).json({ message: 'Proposal not found' });
+        if (!proposal.job) return res.status(404).json({ message: 'Project not found' });
+        if (proposal.job.status !== 'open') {
+            return res.status(400).json({ message: 'This project is no longer accepting proposals' });
+        }
 
-        if (proposal.job.client.toString() !== req.user.id && req.user.role !== 'admin') {
-            return res.status(401).json({ message: 'Not authorized to accept this proposal' });
+        if (proposal.job.client.toString() !== req.user.id) {
+            return res.status(403).json({ message: 'Not authorized to accept this proposal' });
         }
 
         proposal.status = 'accepted';
@@ -128,10 +145,40 @@ const acceptProposal = async (req, res) => {
             { $set: { status: 'rejected' } }
         );
 
+        const existingContract = await Contract.findOne({ proposal: proposal._id });
+        if (!existingContract) {
+            await Contract.create({
+                job: job._id,
+                proposal: proposal._id,
+                client: job.client,
+                freelancer: proposal.freelancer,
+                amount: proposal.proposedBudget,
+                currency: 'INR',
+                status: 'active'
+            });
+        }
+
+        await Notification.create([
+            {
+                user: proposal.freelancer,
+                type: 'contract',
+                title: 'Proposal accepted',
+                message: `Your proposal for ${job.title} was accepted.`,
+                link: `/jobs/${job._id}`
+            },
+            {
+                user: job.client,
+                type: 'contract',
+                title: 'Proposal accepted',
+                message: `The proposal for ${job.title} is now active.`,
+                link: `/jobs/${job._id}`
+            }
+        ]);
+
         res.json({ message: 'Proposal accepted successfully', proposal });
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Proposal acceptance');
     }
 };
 
@@ -140,12 +187,19 @@ const acceptProposal = async (req, res) => {
 // @access  Private (Client only)
 const rejectProposal = async (req, res) => {
     try {
+        if (req.user.role !== 'client') {
+            return res.status(403).json({ message: 'Only clients can reject proposals' });
+        }
         const proposal = await Proposal.findById(req.params.id).populate('job');
 
         if (!proposal) return res.status(404).json({ message: 'Proposal not found' });
+        if (!proposal.job) return res.status(404).json({ message: 'Project not found' });
+        if (proposal.job.status !== 'open') {
+            return res.status(400).json({ message: 'This project is no longer accepting proposals' });
+        }
 
-        if (proposal.job.client.toString() !== req.user.id && req.user.role !== 'admin') {
-            return res.status(401).json({ message: 'Not authorized to reject this proposal' });
+        if (proposal.job.client.toString() !== req.user.id) {
+            return res.status(403).json({ message: 'Not authorized to reject this proposal' });
         }
 
         proposal.status = 'rejected';
@@ -154,7 +208,7 @@ const rejectProposal = async (req, res) => {
         res.json({ message: 'Proposal rejected', proposal });
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Proposal rejection');
     }
 };
 
@@ -172,7 +226,7 @@ const updateProposalStatus = async (req, res) => {
             return res.status(400).json({ message: 'Invalid status. Must be accepted or rejected' });
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Proposal status update');
     }
 };
 

@@ -10,22 +10,19 @@ try {
 
 // Connect to MongoDB database
 const connectDB = async () => {
-    const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/freelance-app';
+    const uri = process.env.MONGO_URI ||
+        (process.env.NODE_ENV === 'production'
+            ? ''
+            : 'mongodb://localhost:27017/freelance-app');
+    if (!uri) {
+        throw new Error('MONGO_URI is required');
+    }
     try {
-        const conn = await mongoose.connect(uri, {
-            serverSelectionTimeoutMS: 8000
-        });
+        const conn = await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
         console.log(`[Database] MongoDB Connected Successfully: ${conn.connection.host}`);
+        return conn;
     } catch (error) {
-        console.error('\n===============================================================');
-        console.error(`[MongoDB Connection Notice]: ${error.message}`);
-        console.error(`URI attempted: ${uri}`);
-        console.error('If using MongoDB Atlas:');
-        console.error('  1. Check Atlas console -> Network Access -> Add IP Address -> 0.0.0.0/0');
-        console.error('  2. Verify database username and password in server/.env');
-        console.error('Or if running local MongoDB:');
-        console.error('  net start MongoDB  (or run mongod.exe)');
-        console.error('===============================================================\n');
+        throw new Error(`MongoDB connection failed: ${error.message}`);
     }
 };
 

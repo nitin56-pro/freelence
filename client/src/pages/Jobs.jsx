@@ -31,7 +31,6 @@ const Jobs = () => {
 
   const fetchJobs = useCallback(async (keywordVal, categoryVal, statusVal) => {
     try {
-      setLoading(true);
       const params = new URLSearchParams();
 
       if (keywordVal) params.append('keyword', keywordVal);
@@ -52,9 +51,27 @@ const Jobs = () => {
   useEffect(() => {
     const keywordFromUrl = searchParams.get('keyword') || '';
     const categoryFromUrl = searchParams.get('category') || '';
-    setSearchTerm(keywordFromUrl);
-    setCategory(categoryFromUrl);
-    fetchJobs(keywordFromUrl, categoryFromUrl, statusFilter);
+    let active = true;
+    const load = async () => {
+      try {
+        const params = new URLSearchParams();
+        if (keywordFromUrl) params.append('keyword', keywordFromUrl);
+        if (categoryFromUrl && categoryFromUrl !== 'All Categories') params.append('category', categoryFromUrl);
+        if (statusFilter && statusFilter !== 'all') params.append('status', statusFilter);
+        const queryString = params.toString() ? `?${params.toString()}` : '';
+        const response = await api.get(`/jobs${queryString}`);
+        if (active) setJobs(response.data);
+      } catch (error) {
+        console.error('Error fetching jobs:', error);
+        if (active) toast.error('Failed to load jobs from server');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
   }, [searchParams, statusFilter, fetchJobs]);
 
   const handleSearch = (e) => {
@@ -85,12 +102,12 @@ const Jobs = () => {
   });
 
   return (
-    <div className="bg-gray-50 min-h-screen py-10">
+    <div className="app-muted min-h-screen py-10">
       <div className="container mx-auto px-4 max-w-6xl">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-3xl font-extrabold tracking-tight">
               Explore Available Projects
             </h1>
             <p className="text-gray-600 text-sm mt-1">
@@ -107,7 +124,7 @@ const Jobs = () => {
         </div>
 
         {/* Filter Card */}
-        <div className="bg-white p-5 rounded-2xl shadow-xs border border-gray-200 mb-8">
+        <div className="app-card mb-8 p-5">
           <form onSubmit={handleSearch} className="flex flex-col lg:flex-row gap-3">
             {/* Search Input */}
             <div className="flex-1 relative">

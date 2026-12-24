@@ -1,7 +1,9 @@
 import { useState, useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
-import { FaBriefcase, FaEnvelope, FaLock, FaUser } from 'react-icons/fa';
+import { AuthContext } from '../context/AuthContextValue';
+import { FaEnvelope, FaLock, FaUser } from 'react-icons/fa';
+import Brand from '../components/Brand';
+import Button from '../components/Button';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -41,14 +43,12 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white p-8 sm:p-10 rounded-2xl shadow-sm border border-gray-200">
+    <div className="min-h-[calc(100vh-64px)] flex items-center justify-center app-muted py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full app-card p-8 sm:p-10">
         <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto mb-3 text-xl shadow-md">
-            <FaBriefcase />
-          </div>
-          <h2 className="text-3xl font-black text-gray-900 tracking-tight">Create Free Account</h2>
-          <p className="text-gray-500 text-sm mt-1">Join the next-generation freelancing marketplace</p>
+          <Brand className="justify-center mb-6" />
+          <h1 className="text-3xl font-extrabold">Create your account</h1>
+          <p className="text-muted-market text-sm mt-2">Choose how you want to use FreelanceHub.</p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -98,9 +98,9 @@ const Register = () => {
                 type="password"
                 name="password"
                 required
-                minLength="6"
+                minLength="12"
                 className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
-                placeholder="At least 6 characters"
+                placeholder="At least 12 characters"
                 value={formData.password}
                 onChange={handleChange}
               />
@@ -138,13 +138,9 @@ const Register = () => {
           </div>
 
           <div className="pt-2">
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition disabled:bg-blue-300 text-sm"
-            >
+            <Button type="submit" size="lg" disabled={isLoading} className="w-full">
               {isLoading ? 'Creating Account...' : 'Register Account'}
-            </button>
+            </Button>
           </div>
         </form>
 

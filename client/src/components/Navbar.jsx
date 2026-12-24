@@ -1,38 +1,45 @@
 import { useContext, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
-import { FaBars, FaTimes, FaBriefcase, FaPlusCircle, FaShieldAlt } from 'react-icons/fa';
+import { AuthContext } from '../context/AuthContextValue';
+import { FaBars, FaTimes, FaPlus, FaShieldAlt, FaMoon, FaSun } from 'react-icons/fa';
+import Brand from './Brand';
+import { ThemeContext } from '../context/ThemeContextValue';
 
 const Navbar = () => {
   const { user, logout } = useContext(AuthContext);
+  const { theme, toggleTheme } = useContext(ThemeContext);
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   const toggleMenu = () => setIsOpen(!isOpen);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    const success = await logout();
+    if (success) navigate('/login');
     setIsOpen(false);
   };
 
   const isActive = (path) => location.pathname === path;
 
   return (
-    <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-xs">
+    <nav className="app-surface border-b sticky top-0 z-50">
       <div className="container mx-auto px-4 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2.5 text-2xl font-black text-gray-900 tracking-tight">
-            <span className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
-              <FaBriefcase className="text-lg" />
-            </span>
-            <span>Freelance<span className="text-blue-600">Hub</span></span>
-          </Link>
+          <Brand />
 
           {/* Desktop Navigation Links */}
           <div className="hidden md:flex items-center space-x-1 lg:space-x-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              title="Toggle color theme"
+            >
+              {theme === 'light' ? <FaMoon /> : <FaSun />}
+            </button>
             <Link
               to="/"
               className={`px-3 py-2 rounded-lg text-sm font-semibold transition ${
@@ -49,6 +56,17 @@ const Navbar = () => {
             >
               Browse Jobs
             </Link>
+            <Link
+              to="/freelancers"
+              className={`px-3 py-2 rounded-lg text-sm font-semibold transition ${
+                location.pathname.startsWith('/freelancers') ? 'text-blue-600 bg-blue-50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              Find Freelancers
+            </Link>
+            <Link to="/services" className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50">
+              Services
+            </Link>
 
             {user ? (
               <>
@@ -60,14 +78,33 @@ const Navbar = () => {
                 >
                   Dashboard
                 </Link>
+                <Link to="/messages" className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50">
+                  Messages
+                </Link>
+                <Link to="/notifications" className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50">
+                  Notifications
+                </Link>
+                <Link to="/payments" className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50">
+                  Payments
+                </Link>
 
                 {user.role === 'client' && (
                   <Link
                     to="/post-job"
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-xs transition"
                   >
-                    <FaPlusCircle className="text-xs" />
+                    <FaPlus className="text-xs" />
                     <span>Post Job</span>
+                  </Link>
+                )}
+
+                {user.role === 'freelancer' && (
+                  <Link
+                    to="/post-service"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-primary)] text-white text-sm font-semibold rounded-lg"
+                  >
+                    <FaPlus className="text-xs" />
+                    <span>Post Service</span>
                   </Link>
                 )}
 
@@ -82,6 +119,13 @@ const Navbar = () => {
                 )}
 
                 <div className="h-6 w-px bg-gray-200 mx-1"></div>
+
+                <Link
+                  to="/security"
+                  className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                >
+                  Security
+                </Link>
 
                 <Link
                   to="/profile"
@@ -131,9 +175,20 @@ const Navbar = () => {
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center">
             <button
+              type="button"
+              onClick={toggleTheme}
+              className="mr-2 p-2 rounded-lg text-gray-600 hover:bg-gray-100"
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              title="Toggle color theme"
+            >
+              {theme === 'light' ? <FaMoon /> : <FaSun />}
+            </button>
+            <button
               onClick={toggleMenu}
               className="p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus:outline-none"
               aria-label="Toggle menu"
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
             >
               {isOpen ? <FaTimes className="text-xl" /> : <FaBars className="text-xl" />}
             </button>
@@ -143,7 +198,7 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white border-b border-gray-200 px-4 pt-2 pb-5 space-y-2">
+        <div id="mobile-menu" className="app-surface md:hidden border-b px-4 pt-2 pb-5 space-y-2">
           <Link
             to="/"
             onClick={toggleMenu}
@@ -158,6 +213,16 @@ const Navbar = () => {
           >
             Browse Jobs
           </Link>
+          <Link
+            to="/freelancers"
+            onClick={toggleMenu}
+            className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Find Freelancers
+          </Link>
+          <Link to="/services" onClick={toggleMenu} className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">
+            Services
+          </Link>
 
           {user ? (
             <>
@@ -168,6 +233,18 @@ const Navbar = () => {
               >
                 Dashboard
               </Link>
+              <Link to="/messages" onClick={toggleMenu} className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">
+                Messages
+              </Link>
+              <Link to="/notifications" onClick={toggleMenu} className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">
+                Notifications
+              </Link>
+              <Link to="/payments" onClick={toggleMenu} className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">
+                Payments
+              </Link>
+              <Link to="/security" onClick={toggleMenu} className="block px-3 py-2 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">
+                Account security
+              </Link>
               {user.role === 'client' && (
                 <Link
                   to="/post-job"
@@ -175,6 +252,15 @@ const Navbar = () => {
                   className="block px-3 py-2 rounded-lg text-base font-medium text-blue-600 hover:bg-blue-50 font-semibold"
                 >
                   + Post a New Job
+                </Link>
+              )}
+              {user.role === 'freelancer' && (
+                <Link
+                  to="/post-service"
+                  onClick={toggleMenu}
+                  className="block px-3 py-2 rounded-lg text-base font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] font-semibold"
+                >
+                  + Post a New Service
                 </Link>
               )}
               {user.role === 'admin' && (

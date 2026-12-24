@@ -1,6 +1,6 @@
-import { useState, useEffect, useContext, useCallback } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/AuthContextValue';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { 
@@ -37,46 +37,70 @@ const JobDetail = () => {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
-
-  const fetchJobData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/jobs/${id}`);
-      const jobData = res.data;
-      setJob(jobData);
-
-      const clientId = jobData.client?._id || jobData.client;
-      const isJobOwner = user && (user._id === clientId || user.role === 'admin');
-
-      if (isJobOwner) {
-        const propRes = await api.get(`/proposals/job/${id}`);
-        setProposals(propRes.data);
-      } else if (user && user.role === 'freelancer') {
-        const myPropsRes = await api.get('/proposals/my-proposals');
-        const found = myPropsRes.data.find(
-          (p) => (p.job?._id || p.job) === id
-        );
-        setMyProposal(found || null);
-      }
-
-      // Fetch reviews for this job
-      try {
-        const revRes = await api.get(`/reviews/job/${id}`);
-        setReviews(revRes.data);
-      } catch {
-        // Ignore if no reviews yet
-      }
-    } catch (error) {
-      console.error('Error fetching job details:', error);
-      toast.error('Failed to load project details');
-    } finally {
-      setLoading(false);
-    }
-  }, [id, user]);
+  const [reportReason, setReportReason] = useState('other');
+  const [reportDescription, setReportDescription] = useState('');
 
   useEffect(() => {
-    fetchJobData();
-  }, [fetchJobData]);
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await api.get(`/jobs/${id}`);
+        if (!active) return;
+        const jobData = res.data;
+        setJob(jobData);
+
+        const clientId = jobData.client?._id || jobData.client;
+        const isJobOwner = user && (user._id === clientId || user.role === 'admin');
+
+        if (isJobOwner) {
+          const propRes = await api.get(`/proposals/job/${id}`);
+          if (active) setProposals(propRes.data);
+        } else if (user && user.role === 'freelancer') {
+          const myPropsRes = await api.get('/proposals/my-proposals');
+          if (!active) return;
+          const found = myPropsRes.data.find(
+            (p) => (p.job?._id || p.job) === id
+          );
+          setMyProposal(found || null);
+        }
+
+        try {
+          const revRes = await api.get(`/reviews/job/${id}`);
+          if (active) setReviews(revRes.data);
+        } catch {
+          // Reviews remain empty when none have been published.
+        }
+      } catch (error) {
+        console.error('Error fetching job details:', error);
+        if (active) toast.error('Failed to load project details');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [id, user]);
+
+  const submitReport = async (event) => {
+    event.preventDefault();
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await api.post('/moderation/reports', {
+        reportedJob: id,
+        reason: reportReason,
+        description: reportDescription
+      });
+      setReportDescription('');
+      toast.success('Report submitted for administrator review');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to submit report');
+    }
+  };
 
   const submitProposal = async (e) => {
     e.preventDefault();
@@ -675,6 +699,23 @@ const JobDetail = () => {
                 </div>
               )}
             </div>
+            {user && (
+              <form onSubmit={submitReport} className="bg-white p-6 rounded-2xl shadow-xs border border-gray-200">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 border-b border-gray-100 pb-3">
+                  Report this project
+                </h3>
+                <select value={reportReason} onChange={(event) => setReportReason(event.target.value)} className="mt-4 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm">
+                  <option value="spam">Spam</option>
+                  <option value="harassment">Harassment</option>
+                  <option value="fraud">Fraud</option>
+                  <option value="copyright">Copyright</option>
+                  <option value="unsafe-content">Unsafe content</option>
+                  <option value="other">Other</option>
+                </select>
+                <textarea required maxLength={2000} rows={3} value={reportDescription} onChange={(event) => setReportDescription(event.target.value)} placeholder="Describe the concern" className="mt-3 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" />
+                <button type="submit" className="mt-3 w-full rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700">Submit report</button>
+              </form>
+            )}
           </div>
         </div>
       </div>

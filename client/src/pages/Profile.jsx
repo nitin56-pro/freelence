@@ -1,8 +1,9 @@
 import { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { AuthContext } from '../context/AuthContextValue';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { FaUserCircle, FaMapMarkerAlt, FaStar, FaBriefcase, FaEdit, FaCheck } from 'react-icons/fa';
+import MediaUpload from '../components/MediaUpload';
 
 const Profile = () => {
   const { user, updateUserData } = useContext(AuthContext);
@@ -80,7 +81,7 @@ const Profile = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="app-muted min-h-screen flex items-center justify-center">
         <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
@@ -91,11 +92,11 @@ const Profile = () => {
     : (typeof profile.skills === 'string' ? profile.skills.split(',').map(s => s.trim()).filter(Boolean) : []);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
+    <div className="app-muted min-h-screen py-10">
       <div className="container mx-auto px-4 max-w-4xl">
         {/* Profile Header Card */}
-        <div className="bg-white rounded-2xl shadow-xs border border-gray-200 overflow-hidden mb-8">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white">
+        <div className="app-card overflow-hidden mb-8">
+          <div className="bg-[var(--color-primary)] p-8 text-white">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
               <div className="flex items-center gap-5">
                 <div className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-md text-white font-black text-3xl flex items-center justify-center border border-white/30 shadow-md">
@@ -115,6 +116,25 @@ const Profile = () => {
                   </p>
                 </div>
               </div>
+
+              {user?.role === 'freelancer' && (
+                <div className="rounded-xl border border-white/20 p-3 text-left">
+                  <MediaUpload
+                    purpose="avatar"
+                    label="Upload avatar"
+                    onUploaded={(upload) => {
+                      if (upload.secureUrl) {
+                        api.put('/users/profile', { avatar: upload.secureUrl })
+                          .then((response) => {
+                            setProfile(response.data);
+                            updateUserData?.(response.data);
+                          })
+                          .catch(() => toast.error('The upload completed but profile image saving failed'));
+                      }
+                    }}
+                  />
+                </div>
+              )}
 
               <button
                 onClick={() => setIsEditing(!isEditing)}

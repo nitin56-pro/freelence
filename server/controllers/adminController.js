@@ -2,6 +2,9 @@ const User = require('../models/User');
 const Job = require('../models/Job');
 const Proposal = require('../models/Proposal');
 const Review = require('../models/Review');
+const AuditLog = require('../models/AuditLog');
+const writeAuditLog = require('../utils/writeAuditLog');
+const handleControllerError = require('../utils/handleControllerError');
 
 // @desc    Get all users (Admin only)
 // @route   GET /api/admin/users
@@ -15,7 +18,7 @@ const getAllUsers = async (req, res) => {
         const users = await User.find({}).select('-password').sort({ createdAt: -1 });
         res.json(users);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Admin user listing');
     }
 };
 
@@ -31,7 +34,7 @@ const getAllJobsAdmin = async (req, res) => {
         const jobs = await Job.find({}).populate('client', 'name email company').sort({ createdAt: -1 });
         res.json(jobs);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Admin project listing');
     }
 };
 
@@ -51,6 +54,7 @@ const deleteUser = async (req, res) => {
         const user = await User.findById(req.params.id);
         
         if (user) {
+            await writeAuditLog(req, 'user.deleted', 'user', user._id);
             // Delete user's jobs and proposals
             await Job.deleteMany({ client: user._id });
             await Proposal.deleteMany({ freelancer: user._id });
@@ -61,7 +65,7 @@ const deleteUser = async (req, res) => {
             res.status(404).json({ message: 'User not found' });
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Admin user deletion');
     }
 };
 
@@ -76,6 +80,7 @@ const deleteJobAdmin = async (req, res) => {
 
         const job = await Job.findById(req.params.id);
         if (job) {
+            await writeAuditLog(req, 'job.deleted', 'job', job._id);
             await Proposal.deleteMany({ job: job._id });
             await job.deleteOne();
             res.json({ message: 'Job deleted successfully' });
@@ -83,7 +88,7 @@ const deleteJobAdmin = async (req, res) => {
             res.status(404).json({ message: 'Job not found' });
         }
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Admin project deletion');
     }
 };
 
@@ -120,7 +125,52 @@ const getStats = async (req, res) => {
             totalReviews
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        handleControllerError(res, error, 'Admin statistics');
+    }
+};
+
+const getSecurityLogs = async (req, res) => {
+    try {
+        const logs = await AuditLog.find({})
+            .populate('actor', 'name email role')
+            .sort({ createdAt: -1 })
+            .limit(100);
+        res.json(logs);
+    } catch (error) {
+        handleControllerError(res, error, 'Security log listing');
+    }
+};
+
+const updatePayoutAccount = async (req, res) => {
+    try {
+        if (req.user.role !== 'admin') {
+            return res.status(403).json({ message: 'Not authorized as admin' });
+        }
+        const user = await User.findById(req.params.id).select('+razorpayLinkedAccountId +payoutStatus');
+        if (!user) return res.status(404).json({ message: 'User not found' });
+        if (user.role !== 'freelancer') {
+            return res.status(400).json({ message: 'Payout accounts can only be assigned to freelancers' });
+        }
+        const linkedAccountId = typeof req.body.razorpayLinkedAccountId === 'string'
+            ? req.body.razorpayLinkedAccountId.trim()
+            : '';
+        const payoutStatus = req.body.payoutStatus;
+        if (linkedAccountId && !/^acc_[A-Za-z0-9]+$/.test(linkedAccountId)) {
+            return res.status(400).json({ message: 'Invalid Razorpay linked account ID' });
+        }
+        if (!['not_configured', 'pending', 'verified', 'rejected'].includes(payoutStatus)) {
+            return res.status(400).json({ message: 'Invalid payout status' });
+        }
+        if (payoutStatus === 'verified' && !linkedAccountId) {
+            return res.status(400).json({ message: 'A linked account ID is required for verified payouts' });
+        }
+        user.razorpayLinkedAccountId = linkedAccountId || undefined;
+        user.payoutStatus = payoutStatus;
+        await user.save();
+        await writeAuditLog(req, 'payout.account_updated', 'user', user._id);
+        res.json({ payoutStatus: user.payoutStatus });
+    } catch (error) {
+        handleControllerError(res, error, 'Payout account update');
     }
 };
 
@@ -129,5 +179,7 @@ module.exports = {
     getAllJobsAdmin,
     deleteUser,
     deleteJobAdmin,
-    getStats
+    getStats,
+    getSecurityLogs,
+    updatePayoutAccount
 };
