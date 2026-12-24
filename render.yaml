@@ -3,7 +3,7 @@ services:
     name: freelence-api
     runtime: node
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm start
     envVars:
       - key: MONGO_URI
