@@ -7,6 +7,12 @@ const AuthSession = require('../models/AuthSession');
 const emailProvider = require('../utils/emailProvider');
 const mfa = require('../utils/mfa');
 
+const getPrimaryClientOrigin = () =>
+    (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+        .split(',')
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
+        .find(Boolean) || 'http://localhost:5173';
+
 const AUTH_COOKIE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 const cookieOptions = () => ({
@@ -108,7 +114,7 @@ const registerUser = async (req, res) => {
                 await emailProvider.sendMail({
                     to: user.email,
                     subject: 'Verify your FreelanceHub email',
-                    text: `Verify your email using this secure link: ${process.env.CLIENT_ORIGIN || 'http://localhost:5173'}/verify-email?token=${verificationToken}`
+                    text: `Verify your email using this secure link: ${getPrimaryClientOrigin()}/verify-email?token=${verificationToken}`
                 });
                 await writeAuditLog(req, 'auth.email_verification_sent', 'user', user._id);
             } catch (error) {
@@ -233,7 +239,7 @@ const requestPasswordReset = async (req, res) => {
             await emailProvider.sendMail({
                 to: user.email,
                 subject: 'Reset your FreelanceHub password',
-                text: `Use this secure one-time reset link: ${process.env.CLIENT_ORIGIN || 'http://localhost:5173'}/reset-password?token=${token}`
+                text: `Use this secure one-time reset link: ${getPrimaryClientOrigin()}/reset-password?token=${token}`
             });
             await writeAuditLog(req, 'auth.password_reset_requested', 'user', user._id);
         }
@@ -299,7 +305,7 @@ const resendEmailVerification = async (req, res) => {
     await emailProvider.sendMail({
         to: req.user.email,
         subject: 'Verify your FreelanceHub email',
-        text: `Verify your email using this secure link: ${process.env.CLIENT_ORIGIN || 'http://localhost:5173'}/verify-email?token=${token}`
+        text: `Verify your email using this secure link: ${getPrimaryClientOrigin()}/verify-email?token=${token}`
     });
     await writeAuditLog(req, 'auth.email_verification_sent', 'user', req.user._id);
     res.status(200).json({ message: 'Verification email sent' });

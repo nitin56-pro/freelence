@@ -6,6 +6,7 @@ const express = require('express');
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
+const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -43,7 +44,7 @@ app.use(mongoSanitize());
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173'))
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
 app.use(cors({
@@ -51,7 +52,9 @@ app.use(cors({
         if (!origin || allowedOrigins.includes(origin)) {
             return callback(null, true);
         }
-        callback(new Error('Origin is not allowed by CORS'));
+        const error = new Error('Origin is not allowed by CORS');
+        error.statusCode = 403;
+        return callback(error);
     },
     credentials: true
 }));
@@ -61,6 +64,14 @@ app.use('/api', apiLimiter);
 // Basic Route to check if API is running
 app.get('/', (req, res) => {
     res.send('API is running...');
+});
+
+app.get('/api/health', (req, res) => {
+    const dbReady = mongoose.connection.readyState === 1;
+    res.status(dbReady ? 200 : 503).json({
+        status: dbReady ? 'ok' : 'degraded',
+        database: dbReady ? 'connected' : 'disconnected'
+    });
 });
 
 // Import all routes
