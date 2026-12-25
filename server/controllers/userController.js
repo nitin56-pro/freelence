@@ -71,12 +71,16 @@ const updateProfile = async (req, res) => {
             user.bio = req.body.bio.trim();
         }
         if (req.body.avatar !== undefined) {
-            try {
-                const avatarUrl = new URL(req.body.avatar);
-                if (avatarUrl.protocol !== 'https:') throw new Error('Invalid avatar URL');
-                user.avatar = avatarUrl.toString();
-            } catch {
-                return res.status(400).json({ message: 'Avatar must be a valid HTTPS URL' });
+            if (req.body.avatar === '') {
+                user.avatar = '';
+            } else {
+                try {
+                    const avatarUrl = new URL(req.body.avatar);
+                    if (avatarUrl.protocol !== 'https:') throw new Error('Invalid avatar URL');
+                    user.avatar = avatarUrl.toString();
+                } catch {
+                    return res.status(400).json({ message: 'Avatar must be a valid HTTPS URL' });
+                }
             }
         }
         if (req.body.location !== undefined) {
